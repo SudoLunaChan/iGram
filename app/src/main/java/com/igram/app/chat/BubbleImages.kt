@@ -61,54 +61,29 @@ object BubbleImages {
     private const val IMAGE_H = 37f // additionalInset*2 + strokeInset*2 + innerSize.height (33)
     private const val FIXED_MAIN_DIAMETER = 33f
 
-    private val cache = HashMap<String, BubbleBitmaps>()
+    private val cache = HashMap<String, Pair<com.igram.app.framework.UIImage, com.igram.app.framework.UIImage>>()
 
     /**
-     * Draws the bubble (fill + outline) into rect (0,0)..(w+2, h+2) in dp.
-     * Caller must translate the canvas to (bubbleX-1, bubbleY-1) and scale by density.
+     * Returns the (fill, outline) stretchable UIImages for a bubble variant — the direct
+     * equivalent of the UIImage messageBubbleImage(...) returns in iOS (already sized
+     * 43x37pt with cap 18; the caller stretches it into the bubble frame inset by -1).
+     * Incoming bubbles mirror via the image views' transform (like the source's flip).
      */
-    fun draw(
-        canvas: Canvas,
-        w: Float,
-        h: Float,
+    fun bubbleImages(
         radii: Radii,
-        incoming: Boolean,
         fillColor: Int,
         strokeColor: Int,
         density: Float
-    ) {
+    ): Pair<com.igram.app.framework.UIImage, com.igram.app.framework.UIImage> {
         val key = "${radii.tl}|${radii.tr}|${radii.bl}|${radii.br}|${radii.tail}|$fillColor|$strokeColor|$density"
-        val bitmaps = cache[key] ?: generate(radii, fillColor, strokeColor, density).also { cache[key] = it }
-        canvas.save()
-        if (incoming) {
-            // The source mirrors the composite for incoming bubbles.
-            canvas.translate(w + 2f, 0f)
-            canvas.scale(-1f, 1f)
-        }
-        drawNineSlice(canvas, bitmaps.fill, w + 2f, h + 2f, density)
-        drawNineSlice(canvas, bitmaps.outline, w + 2f, h + 2f, density)
-        canvas.restore()
-    }
-
-    // stretchableImage(leftCapWidth: 18, topCapHeight: 18) equivalent:
-    // src x: [0,18) [18,19) [19,43)  ->  dst x: [0,18) [18,W-24) [W-24,W]
-    // src y: [0,18) [18,19) [19,37)  ->  dst y: [0,18) [18,H-18) [H-18,H]
-    private fun drawNineSlice(canvas: Canvas, bmp: Bitmap, totalW: Float, totalH: Float, density: Float) {
-        val srcX = floatArrayOf(0f, 18f, 19f, IMAGE_W)
-        val dstX = floatArrayOf(0f, 18f, totalW - 24f, totalW)
-        val srcY = floatArrayOf(0f, 18f, 19f, IMAGE_H)
-        val dstY = floatArrayOf(0f, 18f, totalH - 18f, totalH)
-        for (ry in 0 until 3) {
-            for (rx in 0 until 3) {
-                val src = Rect(
-                    (srcX[rx] * density).roundToInt(), (srcY[ry] * density).roundToInt(),
-                    (srcX[rx + 1] * density).roundToInt(), (srcY[ry + 1] * density).roundToInt()
-                )
-                val dst = RectF(dstX[rx], dstY[ry], dstX[rx + 1], dstY[ry + 1])
-                if (dst.width() > 0f && dst.height() > 0f) {
-                    canvas.drawBitmap(bmp, src, dst, null)
-                }
-            }
+        return cache[key] ?: run {
+            val bitmaps = generate(radii, fillColor, strokeColor, density)
+            val pair = Pair(
+                com.igram.app.framework.UIImage(bitmaps.fill, density).stretchableImage(18f, 18f),
+                com.igram.app.framework.UIImage(bitmaps.outline, density).stretchableImage(18f, 18f)
+            )
+            cache[key] = pair
+            pair
         }
     }
 
