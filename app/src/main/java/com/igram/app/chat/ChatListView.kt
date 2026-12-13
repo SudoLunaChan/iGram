@@ -265,7 +265,7 @@ class ChatListView(context: Context) : View(context) {
     private fun buildTextLayout(text: String, widthDp: Float): StaticLayout {
         val w = widthDp.toInt().coerceAtLeast(1)
         return StaticLayout.Builder.obtain(text, 0, text.length, textPaint, w)
-            .setAlignment(Layout.ALIGN_NORMAL)
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
             .setLineSpacing(0f, IgTheme.messageLineHeight / IgTheme.messageTextSize)
             .setIncludePad(false)
             .build()
@@ -486,7 +486,7 @@ class ChatListView(context: Context) : View(context) {
             val y = cy + kotlin.math.sin(ang) * rad
             if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
         }
-        p.closePath()
+        p.close()
         canvas.drawPath(p, paint)
     }
 
@@ -691,7 +691,7 @@ class ChatListView(context: Context) : View(context) {
         p.arcTo(RectF(rect.right - 2 * br, rect.bottom - 2 * br, rect.right, rect.bottom), 0f, 90f, false)
         p.lineTo(rect.left + bl, rect.bottom)
         p.arcTo(RectF(rect.left, rect.bottom - 2 * bl, rect.left + 2 * bl, rect.bottom), 90f, 90f, false)
-        p.closePath()
+        p.close()
         val unused = w + h
         return p
     }
@@ -727,7 +727,7 @@ class ChatListView(context: Context) : View(context) {
             tri.moveTo(playCx - 4f, centerY - 7f)
             tri.lineTo(playCx + 7f, centerY)
             tri.lineTo(playCx - 4f, centerY + 7f)
-            tri.closePath()
+            tri.close()
             canvas.drawPath(tri, miscPaint)
         }
 
@@ -860,7 +860,7 @@ class ChatListView(context: Context) : View(context) {
         heart.cubicTo(-2.5f, -19f, 0f, -16f, 0f, -12f)
         heart.cubicTo(0f, -16f, 2.5f, -19f, 6.5f, -19f)
         heart.cubicTo(13f, -19f, 19f, -2f, 0f, 15f)
-        heart.closePath()
+        heart.close()
         val grad = LinearGradient(0f, -19f, 0f, 15f, Color.parseColor("#ff6b6b"), Color.parseColor("#e8283f"), Shader.TileMode.CLAMP)
         fillPaint.shader = grad
         fillPaint.alpha = alpha

@@ -101,7 +101,7 @@ object BubbleRenderer {
         if (br > 0f) p.arcTo(RectF(x + w - 2f * br, y + h - 2f * br, x + w, y + h), 0f, 90f, false) else p.lineTo(x + w, y + h)
         p.lineTo(x + bl, y + h)
         if (bl > 0f) p.arcTo(RectF(x, y + h - 2f * bl, x + 2f * bl, y + h), 90f, 90f, false) else p.lineTo(x, y + h)
-        p.closePath()
+        p.close()
         return p
     }
 
@@ -110,7 +110,7 @@ object BubbleRenderer {
         p.moveTo(a.x, a.midY)
         p.quadTo(a.x, a.bottomY, a.midX, a.bottomY)
         p.quadTo(a.rightX, a.bottomY, a.rightX, a.midY)
-        p.closePath()
+        p.close()
         return p
     }
 
