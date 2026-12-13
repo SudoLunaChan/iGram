@@ -77,6 +77,10 @@ data class CGRect(var origin: CGPoint = CGPoint.zero, var size: CGSize = CGSize.
         p.x in minX..maxX && p.y in minY..maxY
 
     fun isEmpty(): Boolean = size.width <= 0f || size.height <= 0f
+
+    companion object {
+        val zero = CGRect()
+    }
 }
 
 data class UIEdgeInsets(var top: Float = 0f, var left: Float = 0f, var bottom: Float = 0f, var right: Float = 0f) {

@@ -529,13 +529,13 @@ open class ChatMessageReactionsFooterView(
 // =====================================================================================
 open class BurstOverlayView(context: Context) : UIView(context) {
 
-    private var center: CGPoint? = null
+    private var burstCenter: CGPoint? = null
     private var startMs = 0L
     private var animator: ValueAnimator? = null
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     fun startBurst(at: CGPoint) {
-        center = at
+        burstCenter = at
         startMs = SystemClock.uptimeMillis()
         animator?.cancel()
         animator = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -543,7 +543,7 @@ open class BurstOverlayView(context: Context) : UIView(context) {
             addUpdateListener { invalidate() }
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: android.animation.Animator) {
-                    center = null
+                    burstCenter = null
                     invalidate()
                 }
             })
@@ -552,7 +552,7 @@ open class BurstOverlayView(context: Context) : UIView(context) {
     }
 
     override fun drawInContext(canvas: Canvas) {
-        val c = center ?: return
+        val c = burstCenter ?: return
         val t = ((SystemClock.uptimeMillis() - startMs) / 680f).coerceIn(0f, 1f)
         val scale: Float
         val alpha: Int
