@@ -35,7 +35,7 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Native chat list: custom-drawn bubbles (BubbleRenderer), iOS layout metrics,
+ * Native chat list: custom-drawn bubbles (BubbleImages), iOS layout metrics,
  * and a bug-compatible port of UIScrollView's scroll physics (Physics.kt).
  * All internal coordinates are dp; the canvas is scaled by density in onDraw,
  * and text is laid out in dp space with StaticLayout.
@@ -112,6 +112,9 @@ class ChatListView(context: Context) : View(context) {
         var padL = 11f
         var padR = 17f
         var textLayout: StaticLayout? = null
+        // ChatMessageTextBubbleContentNode: bottom neighbor exists (reactions footer)
+        // -> bottomInset = bubbleInsets.bottom - 3; no neighbor -> bubbleInsets.bottom.
+        var bottomInset: Float = IgTheme.textInsetBottom
         var quoteHeight = 0f
         var metaBelow = false
         var lastLine = 0
@@ -320,8 +323,10 @@ class ChatListView(context: Context) : View(context) {
             item.bubbleX = if (msg.side == Side.IN) IgTheme.bubbleEdgeInset else wDp - IgTheme.bubbleEdgeInset - item.bubbleW
             item.bubbleY = y
 
-            // reaction pills (footer row under the bubble)
-            val reactionsH = if (msg.reactions.isEmpty()) 0f else 29f
+            // reaction pills (footer row under the bubble;
+            // ChatMessageReactionsFooterContentNode: itemSpacing 6, topInset 0, bottomInset 2,
+            // plus the 4pt neighbor gap above the footer)
+            val reactionsH = if (msg.reactions.isEmpty()) 0f else 31f
             layoutPills(item)
             y += item.bubbleH + reactionsH
             laidOut.add(item)
@@ -361,8 +366,9 @@ class ChatListView(context: Context) : View(context) {
             maxLineW
         }
         item.bubbleW = contentW + padL + padR
+        item.bottomInset = if (msg.reactions.isNotEmpty()) IgTheme.textInsetBottom - 3f else IgTheme.textInsetBottom
         item.bubbleH = IgTheme.textInsetTop + item.quoteHeight + layout.height.toFloat() +
-            IgTheme.textInsetBottom + (if (item.metaBelow) IgTheme.timeLineHeight else 0f)
+            item.bottomInset + (if (item.metaBelow) IgTheme.timeLineHeight else 0f)
     }
 
     private fun pillWidthOf(reaction: Reaction): Float {
@@ -380,14 +386,14 @@ class ChatListView(context: Context) : View(context) {
             for (r in item.msg.reactions) {
                 val pw = pillWidthOf(r)
                 item.pills.add(Pill(r.emojiKey, RectF(x, pillY, x + pw, pillY + 25f)))
-                x += pw + 5f
+                x += pw + 6f
             }
         } else {
             var right = item.bubbleX + item.bubbleW
             for (r in item.msg.reactions) {
                 val pw = pillWidthOf(r)
                 item.pills.add(Pill(r.emojiKey, RectF(right - pw, pillY, right, pillY + 25f)))
-                right -= pw + 5f
+                right -= pw + 6f
             }
         }
     }
@@ -548,10 +554,10 @@ class ChatListView(context: Context) : View(context) {
             msg.side == Side.OUT -> IgTheme.outgoingBubble
             else -> IgTheme.incomingBubble
         }
-        val radii = BubbleRenderer.radiiFor(item.merge, msg.isPhoto)
+        val radii = BubbleImages.radiiFor(item.merge, msg.isPhoto)
         canvas.save()
         canvas.translate(bx - 1f, by - 1f)
-        BubbleRenderer.draw(canvas, item.bubbleW, item.bubbleH, radii, msg.side == Side.IN, fill, IgTheme.bubbleStroke, density)
+        BubbleImages.draw(canvas, item.bubbleW, item.bubbleH, radii, msg.side == Side.IN, fill, IgTheme.bubbleStroke, density)
         canvas.restore()
 
         when {
@@ -609,7 +615,7 @@ class ChatListView(context: Context) : View(context) {
             drawStatus(canvas, msg, tx, baseline)
         } else {
             var tx = bx + item.bubbleW - item.padR - item.metaWidth
-            val baseline = by + item.bubbleH - IgTheme.textInsetBottom - 1f
+            val baseline = by + item.bubbleH - item.bottomInset - 1f
             canvas.drawText(timeStr, tx, baseline, timePaint)
             tx += timePaint.measureText(timeStr) + 3f
             drawStatus(canvas, msg, tx, baseline)
@@ -642,7 +648,7 @@ class ChatListView(context: Context) : View(context) {
             photoBitmap = BitmapFactory.decodeResource(resources, com.igram.app.R.drawable.photo)
             photoBitmap
         } ?: return
-        val radii = BubbleRenderer.radiiFor(item.merge, media = true)
+        val radii = BubbleImages.radiiFor(item.merge, media = true)
         val dst = RectF(
             bx + IgTheme.imageInset, by + IgTheme.imageInset,
             bx + item.bubbleW - IgTheme.imageInset, by + item.bubbleH - IgTheme.imageInset
@@ -678,7 +684,7 @@ class ChatListView(context: Context) : View(context) {
 
     private var photoBitmap: android.graphics.Bitmap? = null
 
-    private fun roundedRectPathFor(rect: RectF, r: BubbleRenderer.Radii): Path {
+    private fun roundedRectPathFor(rect: RectF, r: BubbleImages.Radii): Path {
         val p = Path()
         val w = rect.width()
         val h = rect.height()
@@ -1114,7 +1120,7 @@ class ChatListView(context: Context) : View(context) {
             val inBubble = contentX in item.bubbleX..(item.bubbleX + item.bubbleW) &&
                 contentY in item.bubbleY..(item.bubbleY + item.bubbleH)
             val inReactions = msg.reactions.isNotEmpty() &&
-                contentY in (item.bubbleY + item.bubbleH)..(item.bubbleY + item.bubbleH + 29f)
+                contentY in (item.bubbleY + item.bubbleH)..(item.bubbleY + item.bubbleH + 31f)
             if (inBubble || inReactions) return item
         }
         return null

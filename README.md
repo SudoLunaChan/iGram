@@ -19,7 +19,7 @@ Zero library dependencies — the chat screen is a custom `View` drawn on Canvas
 
 ## What's ported (from iOS source)
 
-- **Bubble geometry** (`BubbleRenderer.kt`): direct port of `messageBubbleImage` —
+- **Bubble geometry** (`BubbleImages.kt`): literal port of `messageBubbleImage` — offscreen form/outline bitmaps with the same PorterDuff (.copy/SrcIn) operations, nine-slice drawn —
   body path, tail lens minus notch ellipse, 0.583pt outline, 16/8 merge radii (single/first/middle/last).
 - **Scroll physics** (`Physics.kt`): 1:1 port of `CoreListDemo/ScrollPhysics` —
   RubberBand (c=0.55), exponential Deceleration (0.998/ms) with 0.99/ms edge spring,
