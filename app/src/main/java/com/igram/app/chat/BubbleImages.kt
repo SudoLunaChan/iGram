@@ -6,8 +6,10 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
+import android.graphics.Rect
 import android.graphics.RectF
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /**
  * Literal port of `messageBubbleImage(...)` from Telegram-iOS
@@ -98,9 +100,9 @@ object BubbleImages {
         val dstY = floatArrayOf(0f, 18f, totalH - 18f, totalH)
         for (ry in 0 until 3) {
             for (rx in 0 until 3) {
-                val src = RectF(
-                    srcX[rx] * density, srcY[ry] * density,
-                    srcX[rx + 1] * density, srcY[ry + 1] * density
+                val src = Rect(
+                    (srcX[rx] * density).roundToInt(), (srcY[ry] * density).roundToInt(),
+                    (srcX[rx + 1] * density).roundToInt(), (srcY[ry + 1] * density).roundToInt()
                 )
                 val dst = RectF(dstX[rx], dstY[ry], dstX[rx + 1], dstY[ry + 1])
                 if (dst.width() > 0f && dst.height() > 0f) {

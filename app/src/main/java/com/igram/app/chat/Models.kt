@@ -7,7 +7,7 @@ import java.util.Locale
 
 enum class Side { IN, OUT }
 
-/** Visual merge state of a bubble inside a run (see BubbleRenderer.radiiFor). */
+/** Visual merge state of a bubble inside a run (see BubbleImages.radiiFor). */
 enum class MergeState { SINGLE, FIRST, MIDDLE, LAST }
 
 enum class SendStatus { SENDING, SENT, READ }
