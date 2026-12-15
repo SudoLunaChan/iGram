@@ -11,7 +11,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.Typeface
+import com.igram.app.framework.Fonts
 import android.os.SystemClock
 import android.text.Layout
 import android.text.StaticLayout
@@ -63,20 +63,20 @@ open class ChatMessageTextBubbleContentView(
     private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = IgTheme.textPrimary
         textSize = sp(IgTheme.messageTextSize)
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        typeface = Fonts.of(Fonts.Weight.MEDIUM)
     }
     private val timePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = sp(IgTheme.timeTextSize)
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        typeface = Fonts.of(Fonts.Weight.MEDIUM)
     }
     private val checkPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = sp(IgTheme.timeTextSize)
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        typeface = Fonts.of(Fonts.Weight.MEDIUM)
     }
     private val quoteAuthorPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = IgTheme.accent
         textSize = sp(IgTheme.quoteTextSize)
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        typeface = Fonts.of(Fonts.Weight.MEDIUM)
     }
     private val quoteTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.argb(230, 0, 0, 0)
@@ -142,9 +142,9 @@ open class ChatMessageTextBubbleContentView(
         var w = timePaint.measureText(formatTime(msg.timeMs))
         if (msg.side == Side.OUT) {
             w += when (msg.status) {
-                SendStatus.SENDING -> 15f
-                SendStatus.SENT -> checkPaint.measureText("\u2713") + 3f
-                SendStatus.READ -> checkPaint.measureText("\u2713\u2713") - 3f
+                SendStatus.SENDING -> Ticks.widthDp(TickKind.CLOCK) + 4f
+                SendStatus.SENT -> Ticks.widthDp(TickKind.SINGLE) + 4f
+                SendStatus.READ -> Ticks.widthDp(TickKind.DOUBLE) + 4f
             }
         }
         return w
@@ -194,20 +194,12 @@ open class ChatMessageTextBubbleContentView(
         val msg = message
         if (msg.side != Side.OUT) return
         when (msg.status) {
-            SendStatus.SENDING -> {
-                strokePaint.color = IgTheme.metaOutgoing
-                strokePaint.strokeWidth = 1.2f
-                val cx = xLeft + 5.5f
-                val cy = baseline - 4.5f
-                canvas.drawCircle(cx, cy, 5.5f, strokePaint)
-                canvas.drawLine(cx, cy, cx, cy - 3.5f, strokePaint)
-                canvas.drawLine(cx, cy, cx + 3f, cy + 1.5f, strokePaint)
-            }
-            SendStatus.SENT, SendStatus.READ -> {
-                checkPaint.color = IgTheme.checkColor
-                val glyph = if (msg.status == SendStatus.READ) "\u2713\u2713" else "\u2713"
-                canvas.drawText(glyph, xLeft, baseline, checkPaint)
-            }
+            SendStatus.SENDING ->
+                Ticks.draw(canvas, xLeft, baseline, TickKind.CLOCK, IgTheme.metaOutgoing)
+            SendStatus.SENT ->
+                Ticks.draw(canvas, xLeft, baseline, TickKind.SINGLE, IgTheme.checkColor)
+            SendStatus.READ ->
+                Ticks.draw(canvas, xLeft, baseline, TickKind.DOUBLE, IgTheme.checkColor)
         }
     }
 }
@@ -223,11 +215,11 @@ open class ChatMessageMediaBubbleContentView(
     private val fontScale = resources.displayMetrics.scaledDensity / densityFx
     private val timePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = IgTheme.timeTextSize * fontScale
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        typeface = Fonts.of(Fonts.Weight.MEDIUM)
     }
     private val checkPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = IgTheme.timeTextSize * fontScale
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        typeface = Fonts.of(Fonts.Weight.MEDIUM)
     }
     private val miscPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
@@ -271,8 +263,8 @@ open class ChatMessageMediaBubbleContentView(
         if (message.side == Side.OUT) {
             metaW += when (message.status) {
                 SendStatus.SENDING -> 0f
-                SendStatus.SENT -> checkPaint.measureText("\u2713") + 3f
-                SendStatus.READ -> checkPaint.measureText("\u2713\u2713") - 3f
+                SendStatus.SENT -> Ticks.widthDp(TickKind.SINGLE) + 4f
+                SendStatus.READ -> Ticks.widthDp(TickKind.DOUBLE) + 4f
             }
         }
         timePaint.color = Color.WHITE
@@ -282,9 +274,11 @@ open class ChatMessageMediaBubbleContentView(
         canvas.drawText(timeStr, tx, baseline, timePaint)
         if (message.side == Side.OUT && message.status != SendStatus.SENDING) {
             tx += timePaint.measureText(timeStr) + 3f
-            checkPaint.color = Color.WHITE
-            val glyph = if (message.status == SendStatus.READ) "\u2713\u2713" else "\u2713"
-            canvas.drawText(glyph, tx, baseline, checkPaint)
+            Ticks.draw(
+                canvas, tx, baseline,
+                if (message.status == SendStatus.READ) TickKind.DOUBLE else TickKind.SINGLE,
+                Color.WHITE
+            )
         }
         timePaint.clearShadowLayer()
     }
@@ -302,7 +296,7 @@ open class ChatMessageVoiceBubbleContentView(
     private val fontScale = resources.displayMetrics.scaledDensity / densityFx
     private val timePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = IgTheme.timeTextSize * fontScale
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        typeface = Fonts.of(Fonts.Weight.MEDIUM)
     }
     private val durationPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 12f * fontScale
@@ -421,7 +415,7 @@ open class ChatMessageReactionsFooterView(
     private val emojiPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 16f * fontScale }
     private val countPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 13f * fontScale
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        typeface = Fonts.of(Fonts.Weight.MEDIUM)
     }
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }

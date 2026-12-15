@@ -9,3 +9,6 @@ captures/
 .cxx/
 *.apk
 *.aab
+
+# Chat exports are the user's own conversations: never a build input, never committed.
+app/src/main/assets/chats/

@@ -225,6 +225,8 @@ open class ChatTextInputPanelView(context: Context) : UIView(context) {
 
     fun focusInput() {
         field.requestKeyboardFocus()
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+        imm?.showSoftInput(field.editText, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
     }
 
     fun currentText(): String = field.text
@@ -237,6 +239,7 @@ open class ChatTextInputPanelView(context: Context) : UIView(context) {
         val text = field.text.trim()
         if (text.isEmpty()) return
         field.clear()
+        Feedback.commit()
         onSend?.invoke(text)
     }
 

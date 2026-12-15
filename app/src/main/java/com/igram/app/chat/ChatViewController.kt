@@ -17,6 +17,7 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.ViewGroup
+import android.view.animation.PathInterpolator
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
@@ -225,7 +226,14 @@ class ChatViewController(context: Context) : UIViewController(context) {
 
     private val itemViews = HashMap<String, ChatMessageBubbleItemView>()
     private val recognizerAttachedIds = HashSet<String>()
-    private val messages: MutableList<ChatMessage> = createFixtures()
+
+    /** The exported dialog, when one has been imported; fixtures only as a last resort. */
+    private val dialog: ChatExport.Dialog? = ChatExport.load(context)
+    private val messages: MutableList<ChatMessage> = dialog?.messages ?: createFixtures()
+
+    /** Space the keyboard and the navigation bar take at the bottom, in dp. */
+    private var bottomInsetDp: Float = 0f
+    private var insetAnimator: ValueAnimator? = null
 
     private var replyTarget: ChatMessage? = null
     private var menuPopup: PopupWindow? = null
@@ -268,6 +276,8 @@ class ChatViewController(context: Context) : UIViewController(context) {
         inputPanel.onSend = { text -> sendText(text) }
         inputPanel.onReplyClosed = { replyTarget = null }
 
+        navBar.nameLabel.text = dialog?.title ?: "Maya"
+
         rebuildItems()
     }
 
@@ -275,12 +285,45 @@ class ChatViewController(context: Context) : UIViewController(context) {
     fun layoutChat(wDp: Float, hDp: Float) {
         wallpaperView.frame = CGRect(0f, 0f, wDp, hDp)
         navBar.frame = CGRect(0f, 0f, wDp, 44f)
+        val bottom = bottomInsetDp
         val panelH = inputPanel.sizeThatFits(CGSize(wDp, 0f)).height
-        inputPanel.frame = CGRect(0f, hDp - panelH, wDp, panelH)
-        scrollView.frame = CGRect(0f, 44f, wDp, hDp - 44f - panelH)
+        inputPanel.frame = CGRect(0f, hDp - bottom - panelH, wDp, panelH)
+        scrollView.frame = CGRect(0f, 44f, wDp, hDp - 44f - panelH - bottom)
         val pillW = pinnedPill.measureWidth()
         pinnedPill.frame = CGRect((wDp - pillW) / 2f, 50f, pillW, 25f)
         layoutContent(wDp)
+    }
+
+    /**
+     * Called from the activity with the platform insets. iOS does not resize the screen
+     * when the keyboard appears: the input panel and the list move up by exactly the
+     * keyboard's height, on the system's curve. The window is adjustNothing, so this is
+     * the only thing that moves, and nothing is ever drawn under the keyboard.
+     */
+    fun setBottomInsets(systemBarsPx: Int, imePx: Int) {
+        val d = context.resources.displayMetrics.density
+        if (d <= 0f) return
+        val target = maxOf(systemBarsPx, imePx) / d
+        if (abs(target - bottomInsetDp) < 0.5f) return
+        insetAnimator?.cancel()
+        val from = bottomInsetDp
+        val distance = abs(target - from)
+        insetAnimator = ValueAnimator.ofFloat(from, target).apply {
+            duration = (200 + distance * 0.35f).toLong().coerceIn(200L, 320L)
+            interpolator = PathInterpolator(0.23f, 1f, 0.32f, 1f)
+            addUpdateListener {
+                bottomInsetDp = it.animatedValue as Float
+                relayout()
+            }
+            start()
+        }
+    }
+
+    private fun relayout() {
+        if (!::view.isInitialized) return
+        val d = context.resources.displayMetrics.density
+        if (d <= 0f || view.width <= 0 || view.height <= 0) return
+        layoutChat(view.width / d, view.height / d)
     }
 
     private fun mergeStates(): Map<String, MergeState> {
@@ -413,19 +456,13 @@ class ChatViewController(context: Context) : UIViewController(context) {
         val pt = recognizer.locationInView(item)
         toggleReaction(item.message, "heart")
         item.startBurst(pt)
-        try {
-            item.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-        } catch (e: Exception) {
-        }
+        Feedback.tick()
     }
 
     private fun onLongPress(recognizer: UIGestureRecognizer) {
         val item = itemFor(recognizer) ?: return
         openMenu(item)
-        try {
-            item.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        } catch (e: Exception) {
-        }
+        Feedback.longPress()
     }
 
     private fun onSwipeReply(recognizer: UIPanGestureRecognizer) {
@@ -540,6 +577,7 @@ class ChatViewController(context: Context) : UIViewController(context) {
         inputPanel.hideReply()
         view.setNeedsLayout()
         addMessageAnimated(msg)
+        Feedback.commit()
 
         handler.postDelayed({
             msg.status = SendStatus.SENT

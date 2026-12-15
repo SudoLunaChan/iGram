@@ -34,7 +34,8 @@ android {
 }
 
 dependencies {
-    // Intentionally zero library dependencies: the chat screen is a custom View on Canvas,
-    // written against the platform API only. This keeps the GitHub Actions build minimal
-    // and removes version-resolution risk.
+    // The chat screen is still a custom View drawn on Canvas; this one dependency is here
+    // for WindowInsetsCompat, which is the only correct way to read the IME inset below
+    // API 30 (the platform window-inset API starts at 30, minSdk here is 26).
+    implementation("androidx.core:core-ktx:1.13.1")
 }

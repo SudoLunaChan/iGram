@@ -7,6 +7,8 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.util.TypedValue
+import android.view.Gravity
 import android.text.Editable
 import android.text.Layout
 import android.text.StaticLayout
@@ -48,19 +50,11 @@ class UIFont(val size: Float, val weight: Weight = Weight.REGULAR) {
 
     enum class Weight { REGULAR, MEDIUM, SEMIBOLD, BOLD }
 
-    fun toTypeface(): Typeface {
-        val family = when (weight) {
-            Weight.REGULAR -> "sans-serif"
-            Weight.MEDIUM -> "sans-serif-medium"
-            Weight.SEMIBOLD -> "sans-serif-medium"
-            Weight.BOLD -> "sans-serif-medium"
-        }
-        val style = if (weight == Weight.BOLD || weight == Weight.SEMIBOLD) Typeface.BOLD else Typeface.NORMAL
-        return try {
-            Typeface.create(family, style)
-        } catch (e: Exception) {
-            Typeface.DEFAULT
-        }
+    fun toTypeface(): Typeface = when (weight) {
+        Weight.REGULAR -> Fonts.of(Fonts.Weight.REGULAR)
+        Weight.MEDIUM -> Fonts.of(Fonts.Weight.MEDIUM)
+        Weight.SEMIBOLD -> Fonts.of(Fonts.Weight.SEMIBOLD)
+        Weight.BOLD -> Fonts.of(Fonts.Weight.SEMIBOLD)
     }
 
     /** TextPaint sized for dp-space drawing (canvas is density-scaled by UIView). */
@@ -114,6 +108,10 @@ open class UIView(context: Context) : ViewGroup(context) {
     /** Frame in dp, in superview coordinates (UIKit semantics). */
     var frame: CGRect = CGRect.zero
         set(value) {
+            // Writing the same frame must not dirty the tree: the chat screen lays out
+            // from its own layout pass, and an unconditional requestLayout() there is a
+            // relayout storm (the stutter when the keyboard opens).
+            if (field == value) return
             field = value
             requestLayout()
         }
@@ -599,6 +597,12 @@ open class UITextField(context: Context) : UIView(context) {
     val editText: EditText = EditText(context).apply {
         background = null
         layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+        // The field grows with its text, so the caret must sit at the top, and the
+        // font's own padding is removed so the capsule's 7dp is the only inset.
+        gravity = Gravity.TOP or Gravity.START
+        setIncludeFontPadding(false)
+        setLineSpacing(0f, 1.12f)
+        typeface = Fonts.of(Fonts.Weight.REGULAR)
     }
 
     var textChangedListener: ((String) -> Unit)? = null
@@ -638,10 +642,15 @@ open class UITextField(context: Context) : UIView(context) {
             editText.setHintTextColor(value.argb)
         }
 
+    /**
+     * In dp, like every other size on this screen. (editText.textSize is in *pixels*: the
+     * old setter handed it a dp value, so the input text drew at 17px — about 6sp on a
+     * 2.75x panel — which is the "I cannot see what I type" report.)
+     */
     var fontSizeSp: Float
-        get() = editText.textSize
+        get() = editText.textSize / context.resources.displayMetrics.density
         set(value) {
-            editText.textSize = value
+            editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, value)
         }
 
     var maxLinesLimit: Int
