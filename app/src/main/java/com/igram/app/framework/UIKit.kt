@@ -681,6 +681,10 @@ open class UIViewController(protected val context: Context) : ObjCObject() {
         view = UIView(context)
     }
 
+    /** True once loadView() has run; `::view` is only checkable in the declaring class. */
+    protected val isViewLoaded: Boolean
+        get() = ::view.isInitialized
+
     open fun viewDidLoad() {}
 
     open fun viewWillLayoutSubviews() {}

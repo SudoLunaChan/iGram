@@ -320,7 +320,7 @@ class ChatViewController(context: Context) : UIViewController(context) {
     }
 
     private fun relayout() {
-        if (!::view.isInitialized) return
+        if (!isViewLoaded) return
         val d = context.resources.displayMetrics.density
         if (d <= 0f || view.width <= 0 || view.height <= 0) return
         layoutChat(view.width / d, view.height / d)
