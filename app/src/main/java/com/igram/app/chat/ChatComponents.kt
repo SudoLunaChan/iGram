@@ -710,7 +710,34 @@ open class ChatMessageBubbleItemView(
         burstView.startBurst(CGPoint(pointInItem.x - bubbleFrame.x, pointInItem.y - bubbleFrame.y))
     }
 
+    /**
+     * Telegram iOS keeps bubbles a hair above the wallpaper with a 1pt shadow, which is
+     * most of why its list looks "set into" the background. setShadowLayer() is ignored for
+     * shapes on a hardware canvas, so the bubble's own bitmap is redrawn once, offset,
+     * as a black silhouette at low alpha.
+     */
+    private fun drawBubbleShadow(canvas: Canvas) {
+        val img = fillView.image ?: return
+        val bf = bubbleFrame
+        if (bf.width <= 0f || bf.height <= 0f) return
+        val rect = CGRect(bf.x - 1f, bf.y + 0.6f, bf.width + 2f, bf.height + 2f)
+        canvas.save()
+        if (message.side == Side.IN) {
+            // the bubble bitmap is mirrored for incoming messages; keep the shadow in step
+            canvas.scale(-1f, 1f, bf.midX, bf.midY)
+        }
+        img.drawInRect(canvas, rect, bubbleShadowPaint)
+        canvas.restore()
+    }
+
+    private val bubbleShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        isFilterBitmap = true
+        colorFilter = android.graphics.PorterDuffColorFilter(Color.BLACK, android.graphics.PorterDuff.Mode.SRC_IN)
+        alpha = 26
+    }
+
     override fun drawInContext(canvas: Canvas) {
+        drawBubbleShadow(canvas)
         val prog = swipeProgress
         if (prog <= 0f) return
         val bf = bubbleFrame

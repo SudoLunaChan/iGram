@@ -34,8 +34,13 @@ android {
 }
 
 dependencies {
-    // The chat screen is still a custom View drawn on Canvas; this one dependency is here
-    // for WindowInsetsCompat, which is the only correct way to read the IME inset below
-    // API 30 (the platform window-inset API starts at 30, minSdk here is 26).
+    // The chat screen is still a custom View drawn on Canvas. These two libraries replace
+    // hand-written code paths that were only ever approximations:
+    //
+    // core-ktx      WindowInsetsCompat: the only correct way to read the IME inset below
+    //               API 30 (the platform window-inset API starts at 30, minSdk is 26).
+    // dynamicanimation  SpringAnimation: UIKit animates with springs (UISpringTimingParameters),
+    //               and a hand-rolled curve never overshoots the way a real spring does.
     implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.dynamicanimation:dynamicanimation:1.0.0")
 }

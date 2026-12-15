@@ -113,7 +113,15 @@ private class DatePillView(context: Context) : UIView(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val textPaint by lazy { UIFont.systemFont(13f, UIFont.Weight.MEDIUM).textPaint(UIColor.white) }
 
-    fun measureWidth(): Float = textPaint.measureText("Today") + 20f
+    /** "Today", "Yesterday" or a date; see Days.label. */
+    var text: String = "Today"
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    fun measureWidth(): Float = textPaint.measureText(text) + 20f
 
     override fun drawInContext(canvas: Canvas) {
         val bs = boundsSize
@@ -121,8 +129,8 @@ private class DatePillView(context: Context) : UIView(context) {
         val rect = android.graphics.RectF(0f, 0f, bs.width, bs.height)
         canvas.drawRoundRect(rect, bs.height / 2f, bs.height / 2f, paint)
         val fm = textPaint.fontMetrics
-        val tw = textPaint.measureText("Today")
-        canvas.drawText("Today", (bs.width - tw) / 2f, bs.height / 2f - (fm.ascent + fm.descent) / 2f, textPaint)
+        val tw = textPaint.measureText(text)
+        canvas.drawText(text, (bs.width - tw) / 2f, bs.height / 2f - (fm.ascent + fm.descent) / 2f, textPaint)
     }
 }
 
@@ -224,6 +232,9 @@ class ChatViewController(context: Context) : UIViewController(context) {
     private val pinnedPill = DatePillView(context)
     private val headerPill = DatePillView(context)
 
+    /** Day separators between message runs, keyed by Days.key. */
+    private val dayPills = HashMap<String, DatePillView>()
+
     private val itemViews = HashMap<String, ChatMessageBubbleItemView>()
     private val recognizerAttachedIds = HashSet<String>()
 
@@ -250,7 +261,20 @@ class ChatViewController(context: Context) : UIViewController(context) {
         addMethod("handleSwipeReply:") { args -> onSwipeReply(args[0] as UIPanGestureRecognizer) }
         addMethod("navBackTap:") { Toast.makeText(context, "Back", Toast.LENGTH_SHORT).show() }
         addMethod("navSearchTap:") { Toast.makeText(context, "Search", Toast.LENGTH_SHORT).show() }
-        addMethod("navMoreTap:") { Toast.makeText(context, "More", Toast.LENGTH_SHORT).show() }
+        addMethod("navMoreTap:") {
+            // "More" is what iOS puts the chat actions behind; the one action this port
+            // needs there is loading a conversation: the export is imported once and kept
+            // in the app's private storage, never in the repository.
+            val activity = context as? android.app.Activity
+            if (activity == null) {
+                Toast.makeText(context, "Import needs the app window", Toast.LENGTH_SHORT).show()
+            } else {
+                runCatching { activity.startActivityForResult(ChatExport.pickerIntent(), ChatExport.PICK_REQUEST) }
+                    .onFailure {
+                        Toast.makeText(context, "No file picker available", Toast.LENGTH_LONG).show()
+                    }
+            }
+        }
     }
 
     override fun loadView() {
@@ -277,6 +301,9 @@ class ChatViewController(context: Context) : UIViewController(context) {
         inputPanel.onReplyClosed = { replyTarget = null }
 
         navBar.nameLabel.text = dialog?.title ?: "Maya"
+        // A real export carries no presence information: iOS shows this for a contact
+        // whose last-seen is hidden rather than a green "online" that is not true.
+        navBar.statusLabel.text = if (dialog != null) "last seen recently" else "online"
 
         rebuildItems()
     }
@@ -349,20 +376,44 @@ class ChatViewController(context: Context) : UIViewController(context) {
         if (wDp <= 0f) return
         val merges = mergeStates()
         var y = 6f + IgTheme.dateHeaderHeight
+        headerPill.text = Days.label(messages.firstOrNull()?.timeMs ?: System.currentTimeMillis())
         val headerW = headerPill.measureWidth()
         headerPill.frame = CGRect((wDp - headerW) / 2f, 6f + (IgTheme.dateHeaderHeight - 25f) / 2f, headerW, 25f)
         headerPill.applyOwnFrame()
+
+        // One separator per day, created on demand and hidden when a day leaves the list.
+        val usedDays = HashSet<String>()
 
         for ((index, msg) in messages.withIndex()) {
             val item = itemViews[msg.id] ?: continue
             item.mergeState = merges[msg.id] ?: MergeState.SINGLE
             val joinedTop = item.mergeState == MergeState.FIRST ||
                 item.mergeState == MergeState.MIDDLE || item.mergeState == MergeState.LAST
+
+            // A change of calendar day gets its own pill, exactly where the run breaks.
+            if (index > 0 && Days.key(messages[index - 1].timeMs) != Days.key(msg.timeMs)) {
+                val key = Days.key(msg.timeMs)
+                usedDays.add(key)
+                val pill = dayPills.getOrPut(key) {
+                    DatePillView(context).also { scrollView.contentView.addSubview(it) }
+                }
+                pill.isHidden = false
+                pill.text = Days.label(msg.timeMs)
+                val pw = pill.measureWidth()
+                y += IgTheme.bubbleDefaultSpacing
+                pill.frame = CGRect((wDp - pw) / 2f, y + (IgTheme.dateHeaderHeight - 25f) / 2f, pw, 25f)
+                pill.applyOwnFrame()
+                y += IgTheme.dateHeaderHeight
+            }
+
             y += if (index == 0 || !joinedTop) IgTheme.bubbleDefaultSpacing else 0f
             val h = item.measureItem(wDp)
             item.frame = CGRect(0f, y, wDp, h)
             item.applyOwnFrame()
             y += h
+        }
+        for ((key, pill) in dayPills) {
+            if (key !in usedDays) pill.isHidden = true
         }
         scrollView.contentSize = CGSize(wDp, y + 12f)
         lastLayoutWidth = wDp
@@ -456,12 +507,15 @@ class ChatViewController(context: Context) : UIViewController(context) {
         val pt = recognizer.locationInView(item)
         toggleReaction(item.message, "heart")
         item.startBurst(pt)
+        Springs.pop(item)
         Feedback.tick()
     }
 
     private fun onLongPress(recognizer: UIGestureRecognizer) {
         val item = itemFor(recognizer) ?: return
         openMenu(item)
+        // iOS holds the bubble slightly above the list while the menu is up.
+        Springs.lift(item, 1.02f)
         Feedback.longPress()
     }
 
@@ -589,6 +643,10 @@ class ChatViewController(context: Context) : UIViewController(context) {
             itemViews[msg.id]?.invalidate()
         }, 1150)
 
+        // The echo below is a demo for the bundled fixtures. When a real export is loaded
+        // there is nobody on the other end: inventing an answer would be a lie on screen.
+        if (dialog != null) return
+
         handler.postDelayed({ navBar.statusLabel.text = "typing\u2026" }, 1500)
         handler.postDelayed({
             navBar.statusLabel.text = "online"
@@ -684,6 +742,7 @@ class ChatViewController(context: Context) : UIViewController(context) {
             elevation = dp(10f)
             setOnDismissListener {
                 item.setHighlighted(false)
+                Springs.lift(item, 1f, damping = 0.9f)
                 menuPopup = null
             }
         }

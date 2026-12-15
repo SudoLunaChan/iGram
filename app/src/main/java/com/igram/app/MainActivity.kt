@@ -21,7 +21,7 @@ import com.igram.app.chat.ChatViewController
 class MainActivity : Activity() {
 
     private companion object {
-        const val REQ_PICK_EXPORT = 41
+        const val REQ_PICK_EXPORT = ChatExport.PICK_REQUEST
         const val BUNDLED_CHAT = "chats/chat.json"
     }
 
@@ -55,17 +55,9 @@ class MainActivity : Activity() {
 
     /** One-time import: the export never becomes a build input. */
     private fun launchPicker() {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/json"
-            putExtra(
-                Intent.EXTRA_MIME_TYPES,
-                arrayOf("application/json", "text/plain", "application/octet-stream")
-            )
-        }
         try {
             @Suppress("DEPRECATION")
-            startActivityForResult(intent, REQ_PICK_EXPORT)
+            startActivityForResult(ChatExport.pickerIntent(), REQ_PICK_EXPORT)
         } catch (t: Throwable) {
             install()
         }
@@ -77,9 +69,17 @@ class MainActivity : Activity() {
         if (requestCode != REQ_PICK_EXPORT) return
         val uri: Uri? = data?.data
         if (resultCode == RESULT_OK && uri != null) {
-            if (ChatExport.importFrom(this, uri) == null) {
+            val imported = ChatExport.importFrom(this, uri)
+            if (imported == null) {
                 Toast.makeText(this, "Could not read that export", Toast.LENGTH_LONG).show()
+                install()
+            } else {
+                Toast.makeText(this, "\"${imported.title}\": ${imported.messages.size} messages", Toast.LENGTH_SHORT).show()
+                // The screen is built from the export at construction, so the cheapest
+                // correct reload is a fresh activity rather than a half-updated tree.
+                if (controller != null) recreate() else install()
             }
+            return
         }
         install()
     }

@@ -2,6 +2,7 @@ package com.igram.app.framework
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import kotlin.math.roundToInt
@@ -31,12 +32,17 @@ class UIImage(val bitmap: Bitmap, val scale: Float = 1f) {
 
     /** Draws into [rect] (dp, canvas already density-scaled). */
     fun drawInRect(canvas: Canvas, rect: CGRect) {
+        drawInRect(canvas, rect, null)
+    }
+
+    /** Same, with a paint: alpha/color-filter let the same shape be reused as a shadow. */
+    fun drawInRect(canvas: Canvas, rect: CGRect, paint: Paint?) {
         val lc = leftCap
         val tc = topCap
         if (lc != null && tc != null) {
-            drawNineSlice(canvas, bitmap, rect, lc, tc, scale)
+            drawNineSlice(canvas, bitmap, rect, lc, tc, scale, paint)
         } else {
-            canvas.drawBitmap(bitmap, null, RectF(rect.minX, rect.minY, rect.maxX, rect.maxY), null)
+            canvas.drawBitmap(bitmap, null, RectF(rect.minX, rect.minY, rect.maxX, rect.maxY), paint)
         }
     }
 
@@ -46,7 +52,15 @@ class UIImage(val bitmap: Bitmap, val scale: Float = 1f) {
          * [leftCap+1,srcW) map to [0,leftCap) [leftCap,dstW-rightCap) [dstW-rightCap,dstW),
          * same vertically. All inputs in dp; bitmap pixels handled via [scale].
          */
-        fun drawNineSlice(canvas: Canvas, bmp: Bitmap, dst: CGRect, leftCap: Float, topCap: Float, scale: Float) {
+        fun drawNineSlice(
+            canvas: Canvas,
+            bmp: Bitmap,
+            dst: CGRect,
+            leftCap: Float,
+            topCap: Float,
+            scale: Float,
+            paint: Paint? = null
+        ) {
             val srcW = bmp.width / scale
             val srcH = bmp.height / scale
             val rightCap = srcW - (leftCap + 1f)
@@ -65,7 +79,7 @@ class UIImage(val bitmap: Bitmap, val scale: Float = 1f) {
                         (srcX[rx + 1] * scale).roundToInt(), (srcY[ry + 1] * scale).roundToInt()
                     )
                     val dstR = RectF(dstX[rx], dstY[ry], dstX[rx] + dw, dstY[ry] + dh)
-                    canvas.drawBitmap(bmp, src, dstR, null)
+                    canvas.drawBitmap(bmp, src, dstR, paint)
                 }
             }
         }

@@ -12,6 +12,22 @@ import java.io.File
  */
 object ChatExport {
 
+    /** Request code for the one-time import (handled in MainActivity). */
+    const val PICK_REQUEST = 41
+
+    /** A document picker that accepts the export file, from anywhere the user keeps it. */
+    fun pickerIntent(): android.content.Intent =
+        android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(android.content.Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(
+                android.content.Intent.EXTRA_MIME_TYPES,
+                arrayOf("application/json", "text/plain", "application/octet-stream")
+            )
+            // Android hides files with an unknown MIME type otherwise: the export is
+            // plain JSON, but some file managers report it as octet-stream or text.
+        }
+
     class Dialog(
         val dialogId: Long,
         val title: String,
